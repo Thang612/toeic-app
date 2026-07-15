@@ -1,65 +1,119 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import '@/app/globals.css'; // Đảm bảo css load
 
 export default function Home() {
+  const [tests, setTests] = useState([]);
+  const [attempts, setAttempts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const [testsRes, attemptsRes] = await Promise.all([
+          fetch('/api/tests'),
+          fetch('/api/attempts')
+        ]);
+        const testsData = await testsRes.json();
+        const attemptsData = await attemptsRes.json();
+        
+        if (testsData.success) setTests(testsData.data);
+        if (attemptsData.success) setAttempts(attemptsData.data);
+      } catch (error) {
+        console.error('Lỗi khi tải dữ liệu', error);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  const handleDeleteTest = async (testId) => {
+    if (!confirm('Bạn có chắc chắn muốn xóa đề này? Lịch sử làm bài của đề này cũng sẽ bị lỗi hiển thị.')) return;
+    
+    try {
+      const res = await fetch(`/api/tests/${testId}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json();
+      if (data.success) {
+        // Cập nhật lại state để xóa khỏi màn hình
+        setTests(tests.filter(t => t._id !== testId));
+      } else {
+        alert('Lỗi xóa đề: ' + data.error);
+      }
+    } catch (err) {
+      alert('Lỗi kết nối khi xóa đề.');
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="container">
+      <header className="header">
+        <h1>TOEIC Part 5 Prep</h1>
+        <Link href="/tests/create" className="btn-primary">+ Tạo Đề Mới</Link>
+      </header>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+        
+        <section className="glass-card">
+          <h2 style={{ marginBottom: '1.5rem', color: 'var(--accent)' }}>Danh Sách Đề</h2>
+          {loading ? (
+            <p>Đang tải...</p>
+          ) : tests.length === 0 ? (
+            <p style={{ color: 'var(--text-muted)' }}>Chưa có đề nào. Hãy tạo một đề mới!</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {tests.map(test => (
+                <div key={test._id} style={{ padding: '1rem', border: '1px solid var(--border)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <h3>{test.title}</h3>
+                    <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{test.questions.length} câu hỏi</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button onClick={() => handleDeleteTest(test._id)} className="btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.875rem', color: 'var(--incorrect)', borderColor: 'var(--incorrect)' }}>Xóa</button>
+                    <Link href={`/tests/${test._id}/edit`} className="btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.875rem' }}>Sửa</Link>
+                    <Link href={`/tests/${test._id}/take`} className="btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.875rem' }}>Làm Bài</Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="glass-card">
+          <h2 style={{ marginBottom: '1.5rem', color: 'var(--accent)' }}>Lịch Sử Làm Bài</h2>
+          {loading ? (
+            <p>Đang tải...</p>
+          ) : attempts.length === 0 ? (
+            <p style={{ color: 'var(--text-muted)' }}>Chưa có lịch sử làm bài.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {attempts.map(attempt => (
+                <div key={attempt._id} style={{ padding: '1rem', border: '1px solid var(--border)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <h3 style={{ fontSize: '1.1rem' }}>{attempt.testId?.title || 'Đề đã xóa'}</h3>
+                    <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+                      Ngày làm: {new Date(attempt.createdAt).toLocaleDateString('vi-VN')}
+                    </p>
+                    {attempt.status === 'reviewing' ? (
+                      <p style={{ color: 'var(--accent)', fontSize: '0.875rem', marginTop: '0.5rem' }}>Đã sửa bài (Tự chấm: {attempt.totalCorrect}/{attempt.answers.length})</p>
+                    ) : (
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.5rem' }}>Chưa sửa bài</p>
+                    )}
+                  </div>
+                  <Link href={`/attempts/${attempt._id}/review`} className="btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '0.875rem' }}>
+                    {attempt.status === 'reviewing' ? 'Xem Lại' : 'Sửa Bài'}
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+      </div>
+    </main>
   );
 }
